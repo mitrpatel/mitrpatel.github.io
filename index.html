@@ -1,14 +1,263 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" href="data:," />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Security Warning - Access Denied</title>
-    <script type="module" crossorigin src="/assets/index-dMnFjTjh.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DSIaJ2ej.css">
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trip dates</title>
+<meta name="claude:search" content="A shared group availability calendar for planning trips with friends from January to July 2027. Each person types their name, taps the days they are free and presses save. A top dates tab ranks the stretches and single days when the most people are free and lists who, like a Doodle or When2meet poll for days.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf3,#0f1d24);--card:light-dark(#ffffff,#16272f);--ink:light-dark(#10232b,#eef5f4);--mute:light-dark(#5b6b70,#9fb3b6);--line:light-dark(#e8e0d4,#26404a);--sea:#0d4f5c;--sun:#ff7a45;--day:light-dark(#f3efe8,#1c313a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.mute{color:var(--mute);font-size:14px;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:3px 10px;border-radius:999px;font-size:14px;font-weight:600;border:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--sea);color:#fff;padding:22px 16px 0}
+header .in{max-width:760px;margin:auto}
+h1{font-size:clamp(30px,7vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
+header p{margin:0 0 16px;opacity:.85}
+.tabs{display:flex;gap:4px}
+.tabs button{flex:1;border:0;background:#ffffff22;color:#fff;padding:12px;border-radius:14px 14px 0 0;font-weight:600;min-height:48px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header><div class="in">
+<h1>When are we free?</h1>
+<p>Type your name, tap the days you can make it, hit save. January to July 2027.</p>
+<div id="shareRow" style="display:none;margin:-4px 0 14px"><button class="btn" id="shareBtn" style="height:42px;font-size:15px;padding:0 18px">Share link with friends</button></div>
+<div class="tabs" role="tablist"><button id="tAdd" role="tab" aria-selected="true">Add my dates</button><button id="tTop" role="tab" aria-selected="false">Top dates</button></div>
+</div></header>
+
+<style>
+.wrap{max-width:760px;margin:auto;padding:16px}
+.name{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;gap:8px;margin-bottom:16px}
+.name label{font-weight:600}
+.name input{height:48px;border-radius:12px;border:1.5px solid var(--line);padding:0 14px;font-size:16px;background:var(--bg)}
+.months{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:4}
+.months a{flex:none;padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:14px;font-weight:600}
+.mo{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;scroll-margin-top:70px;margin-bottom:16px}
+.mh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.mo h2{margin:0;font-size:22px}
+.tools{display:flex;gap:6px}
+.tools button{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 12px;font-size:13px;min-height:36px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.dow{text-align:center;font-size:12px;color:var(--mute)}
+.d{aspect-ratio:1;border-radius:12px;border:0;background:var(--day);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:600;font-size:16px;user-select:none;-webkit-user-select:none;touch-action:manipulation;padding:0}
+.d small{font-size:10px;line-height:1;color:var(--mute);height:10px}
+.d.on{background:var(--sun);color:#1a0f08}.d.on small{color:#1a0f08}
+.d.past{opacity:.35}
+.d.anchor{outline:3px solid var(--sea);outline-offset:-3px}
+.pick{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:3px}
+.pick button{flex:1;border:0;background:none;min-height:44px;border-radius:11px;font-weight:600;color:var(--mute)}
+.pick button[aria-pressed=true]{background:var(--sea);color:#fff}
+</style>
+<main class="wrap" id="newGroup" style="display:none"><div class="panel" style="background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px"><h2 style="margin:0 0 6px">Start a trip group</h2><p class="mute" style="margin-bottom:14px">This makes a private link for your group. Send it to your friends and everyone adds their dates there. No accounts needed.</p><button class="btn" id="startBtn">Create group link</button><p class="mute" id="ngErr" style="margin-top:10px"></p></div></main>
+<main class="wrap" id="pAdd">
+<div class="name"><label for="nm">Your name</label><input id="nm" placeholder="e.g. Mit" maxlength="24" autocomplete="given-name"><p class="mute" id="nmHint">Already saved before? Type the same name to load your dates.</p></div>
+<div class="pick" role="group" aria-label="How to pick"><button id="pkTap" aria-pressed="true">Tap days</button><button id="pkRange" aria-pressed="false">Select a range</button></div>
+<p class="mute" id="pkHint" style="margin:6px 0 4px">Tap each day you're free. Tap again to remove.</p>
+<nav class="months" id="mnav"></nav>
+<section id="cal"></section>
+<p class="mute">Small numbers under each day show how many others are free.</p>
+</main>
+
+<style>
+.save{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:10}
+.save .in{max-width:760px;margin:auto;display:flex;gap:12px;align-items:center}
+.save .info{flex:1;font-size:14px;line-height:1.3}
+.save .info b{display:block;font-size:16px}
+.btn{height:50px;padding:0 26px;border-radius:14px;border:0;background:var(--sun);color:#1a0f08;font-weight:800;font-size:17px}
+.btn:disabled{opacity:.45}
+</style>
+<div class="save" id="saveBar"><div class="in"><div class="info"><b id="selN">0 days picked</b><span id="status" class="mute">Pick your days, then save</span></div><button class="btn" id="saveBtn">Save</button></div></div>
+
+<style>
+#pTop{display:none}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:16px}
+.panel h3{margin:0 0 4px;font-size:20px}
+.ctrl{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);margin:8px 0 12px;flex-wrap:wrap}
+.ctrl select{font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:6px 8px}
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rank li{border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center}
+.rank .n{grid-row:span 2;width:52px;height:52px;border-radius:14px;background:var(--sea);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;line-height:1;text-align:center}
+.rank .n small{display:block;font-size:10px;font-weight:600;opacity:.8}
+.rank b{font-size:16px}
+.rank .who{font-size:14px;color:var(--mute)}
+.rank li.all .n{background:var(--sun);color:#1a0f08}
+.lens{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:12px 0}
+.lens button{flex:none;min-width:52px;height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:600}
+.lens button[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:#fff}
+.rank .almost{font-size:13px;color:var(--mute);grid-column:2}
+</style>
+<main class="wrap" id="pTop">
+<div class="panel"><h3>Best dates for a trip</h3><p class="mute">Pick how long the trip is. These are the date ranges where the most people are free every day.</p>
+<div class="lens" id="lens" role="group" aria-label="Trip length"></div>
+<ul class="rank" id="stretch"></ul></div>
+<div class="panel"><h3>Who has added dates</h3><div class="chips" id="people" style="margin-top:8px"></div></div>
+</main>
+
+<script>
+{
+const Y=2027,MN=["January","February","March","April","May","June","July"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const pad=n=>String(n).padStart(2,"0");
+const key=(m,d)=>`${Y}-${pad(m+1)}-${pad(d)}`;
+const nice=k=>{const[y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})};
+const slug=s=>s.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+const now=new Date(),todayK=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+
+let people={},picked=new Set(),dirty=false,db=null,ready=false,loadedFor=null,saving=false,tripLen=3,rangeMode=false,anchor=null;
+const allDays=[];for(let m=0;m<7;m++){const n=new Date(Y,m+1,0).getDate();for(let d=1;d<=n;d++)allDays.push(key(m,d))}
+const freeOn=k=>Object.entries(people).filter(([,p])=>p.dates.has(k)).map(([id,p])=>({id,name:p.name}));
+
+$("mnav").innerHTML=MN.map((n,m)=>`<a href="#m${m}">${n.slice(0,3)}</a>`).join("");
+$("cal").innerHTML=MN.map((name,m)=>{
+  const first=new Date(Y,m,1).getDay(),n=new Date(Y,m+1,0).getDate();
+  let c="SMTWTFS".split("").map(x=>`<div class="dow">${x}</div>`).join("")+"<div></div>".repeat(first);
+  for(let d=1;d<=n;d++){const k=key(m,d);c+=`<button class="d" data-k="${k}" aria-pressed="false" aria-label="${nice(k)}">${d}<small></small></button>`}
+  return `<div class="mo" id="m${m}"><div class="mh"><h2>${name}</h2><div class="tools"><button data-wk="${m}">+ Weekends</button><button data-all="${m}">+ All</button><button data-clr="${m}">Clear</button></div></div><div class="grid">${c}</div></div>`;
+}).join("");
+const cells={};document.querySelectorAll(".d").forEach(b=>cells[b.dataset.k]=b);
+
+function paintCal(){
+  const me=slug($("nm").value);
+  for(const k of allDays){
+    const b=cells[k],on=picked.has(k),others=freeOn(k).filter(p=>p.id!==me).length;
+    b.className="d"+(on?" on":"")+(k<todayK?" past":"");
+    b.setAttribute("aria-pressed",on);
+    b.lastChild.textContent=others?`+${others}`:"";
+  }
+  $("selN").textContent=`${picked.size} day${picked.size===1?"":"s"} picked`;
+}
+function setStatus(t){$("status").textContent=t}
+function markDirty(){dirty=true;setStatus("Not saved yet");paintCal()}
+
+function loadMine(){
+  const id=slug($("nm").value);
+  if(!id||id===loadedFor)return;
+  loadedFor=id;
+  if(people[id]&&!dirty){picked=new Set(people[id].dates);setStatus(`Loaded your saved dates, ${people[id].name}`)}
+  paintCal();
+}
+
+function pickMode(r){rangeMode=r;anchor=null;$("pkTap").setAttribute("aria-pressed",!r);$("pkRange").setAttribute("aria-pressed",r);$("pkHint").textContent=r?"Tap the first day, then the last day. Everything between gets added.":"Tap each day you're free. Tap again to remove.";paintCal()}
+$("pkTap").onclick=()=>pickMode(false);$("pkRange").onclick=()=>pickMode(true);
+$("nm").addEventListener("change",loadMine);
+$("nm").addEventListener("blur",loadMine);
+$("cal").addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.k){
+    const k=t.dataset.k;
+    if(rangeMode){
+      if(!anchor){anchor=k;t.classList.add("anchor");$("pkHint").textContent=`Start: ${nice(k)}. Now tap the last day.`;return}
+      const [a,b]=anchor<k?[anchor,k]:[k,anchor],add=!picked.has(anchor)||anchor!==k;
+      allDays.filter(x=>x>=a&&x<=b).forEach(x=>picked.add(x));
+      anchor=null;$("pkHint").textContent=`Added ${nice(a)} to ${nice(b)}. Tap another start day for more.`;markDirty();return;
+    }
+    picked.has(k)?picked.delete(k):picked.add(k);markDirty();return}
+  const m=+(t.dataset.wk??t.dataset.all??t.dataset.clr),n=new Date(Y,m+1,0).getDate();
+  for(let d=1;d<=n;d++){const k=key(m,d),wd=new Date(Y,m,d).getDay();
+    if(t.dataset.clr!==undefined)picked.delete(k);
+    else if(t.dataset.all!==undefined||wd===0||wd===5||wd===6)picked.add(k);}
+  markDirty();
+});
+
+$("saveBtn").onclick=async()=>{
+  const name=$("nm").value.trim(),id=slug(name);
+  if(!id){setStatus("Type your name first");$("nm").focus();$("nm").scrollIntoView({block:"center"});return}
+  if(!db||!ready){setStatus("Still connecting, try again in a moment");return}
+  if(saving)return;saving=true;$("saveBtn").disabled=true;setStatus("Saving…");
+  try{
+    await db.doc("people/"+id).set({name,dates:[...picked].sort(),updated:Date.now()});
+    people[id]={name,dates:new Set(picked)};loadedFor=id;dirty=false;
+    try{localStorage.setItem("tripName",name)}catch(e){}
+    setStatus(`Saved! Thanks ${name}`);renderTop();paintCal();
+  }catch(e){setStatus("Couldn't save. Check your connection and try again.")}
+  saving=false;$("saveBtn").disabled=false;
+};
+
+function renderTop(){
+  const ids=Object.keys(people).sort((a,b)=>people[a].name.localeCompare(people[b].name)),N=ids.length;
+  $("people").innerHTML=N?ids.map(i=>`<span class="chip">${esc(people[i].name)} · ${people[i].dates.size} days</span>`).join(""):`<p class="mute">Nobody yet.</p>`;
+  $("lens").innerHTML=Array.from({length:10},(_,i)=>`<button data-len="${i+1}" aria-pressed="${i+1===tripLen}">${i+1===1?"1 day":(i+1)+" days"}</button>`).join("");
+  const days=allDays.filter(k=>k>=todayK),L=tripLen,wins=[];
+  for(let i=0;i+L<=days.length;i++){
+    const span=days.slice(i,i+L),all=[],most=[];
+    for(const id of ids){const c=span.filter(k=>people[id].dates.has(k)).length;if(c===L)all.push(id);else if(L>2&&c===L-1)most.push(id)}
+    if(all.length)wins.push({i,s:span[0],e:span[L-1],all,most});
+  }
+  wins.sort((a,b)=>b.all.length-a.all.length||b.most.length-a.most.length||a.i-b.i);
+  const pick=[];for(const w of wins){if(pick.length>=8)break;if(pick.every(p=>Math.abs(p.i-w.i)>=L))pick.push(w)}
+  const nm=a=>a.map(i=>people[i].name).join(", ");
+  $("stretch").innerHTML=pick.length?pick.map(w=>`<li class="${w.all.length===N&&N>1?"all":""}"><div class="n">${w.all.length}<small>of ${N}</small></div><b>${L===1?nice(w.s):`${nice(w.s)} to ${nice(w.e)}`}</b><div class="who">${w.all.length===N&&N>1?"Everyone is free":"Free: "+esc(nm(w.all))}</div>${w.most.length?`<div class="almost">Missing 1 day: ${esc(nm(w.most))}</div>`:""}</li>`).join(""):`<p class="mute">${N?"Nobody is free that many days in a row yet. Try a shorter trip.":"No dates saved yet."}</p>`;
+}
+$("lens").addEventListener("click",e=>{const b=e.target.closest("[data-len]");if(b){tripLen=+b.dataset.len;renderTop()}});
+
+function tab(t){
+  const add=t==="add";
+  $("tAdd").setAttribute("aria-selected",add);$("tTop").setAttribute("aria-selected",!add);
+  $("pAdd").style.display=add?"block":"none";$("pTop").style.display=add?"none":"block";$("saveBar").style.display=add?"block":"none";
+  if(!add)renderTop();
+}
+$("tAdd").onclick=()=>tab("add");$("tTop").onclick=()=>tab("top");
+
+try{const n=localStorage.getItem("tripName");if(n)$("nm").value=n}catch(e){}
+paintCal();renderTop();
+
+// shared storage: a free JSON store, no login. Each group = one blob, id in the link (?g=...)
+const API="https://jsonblob.com/api/jsonBlob/";
+const GID=new URLSearchParams(location.search).get("g");
+const parse=o=>{const next={};const p=(o&&o.people)||{};for(const id in p){const v=p[id]||{};next[id]={name:String(v.name||id),dates:new Set(Array.isArray(v.dates)?v.dates.map(String):[])}}return next};
+const fetchAll=async()=>{const r=await fetch(API+GID,{headers:{Accept:"application/json"},cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json()};
+async function refresh(){
+  try{const o=await fetchAll();people=parse(o);if(!ready){ready=true;setStatus("Pick your days, then save");loadedFor=null;loadMine()}paintCal();renderTop()}
+  catch(e){if(!ready)setStatus("Couldn't load. Check your connection.")}
+}
+db={doc:p=>({set:async v=>{
+  const id=p.split("/")[1];
+  const o=await fetchAll();o.people=o.people||{};o.people[id]=v;
+  const r=await fetch(API+GID,{method:"PUT",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(o)});
+  if(!r.ok)throw new Error(r.status);
+  people=parse(o);
+}})};
+
+if(GID){
+  $("shareRow").style.display="flex";
+  refresh();setInterval(()=>{if(!document.hidden)refresh()},20000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+  try{localStorage.setItem("tripGroup",GID)}catch(e){}
+}else{
+  let last=null;try{last=localStorage.getItem("tripGroup")}catch(e){}
+  if(last){location.replace("?g="+encodeURIComponent(last))}
+  else{$("newGroup").style.display="block";$("pAdd").style.display="none";$("saveBar").style.display="none";document.querySelector(".tabs").style.display="none"}
+}
+$("startBtn").onclick=async()=>{
+  $("startBtn").disabled=true;$("startBtn").textContent="Creating…";
+  try{
+    const r=await fetch(API.slice(0,-1),{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({people:{}})});
+    const loc=r.headers.get("Location")||r.headers.get("X-jsonblob")||"";
+    const id=loc.split("/").pop();
+    if(!r.ok||!id)throw new Error("no id");
+    location.href="?g="+encodeURIComponent(id);
+  }catch(e){$("startBtn").disabled=false;$("startBtn").textContent="Try again";$("ngErr").textContent="Couldn't create the group. Try again in a minute."}
+};
+$("shareBtn").onclick=async()=>{
+  const url=location.href.split("#")[0];
+  try{if(navigator.share){await navigator.share({title:"When are we free?",text:"Add the days you're free for our trip",url});return}}catch(e){return}
+  try{await navigator.clipboard.writeText(url);$("shareBtn").textContent="Link copied!"}catch(e){prompt("Copy this link",url)}
+};
+}
+</script>
+</body>
 </html>
