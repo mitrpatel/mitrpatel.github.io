@@ -61,7 +61,6 @@ header p{margin:0 0 16px;opacity:.85}
 .pick button{flex:1;border:0;background:none;min-height:44px;border-radius:11px;font-weight:600;color:var(--mute)}
 .pick button[aria-pressed=true]{background:var(--sea);color:#fff}
 </style>
-<main class="wrap" id="newGroup" style="display:none"><div class="panel" style="background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px"><h2 style="margin:0 0 6px">Start a trip group</h2><p class="mute" style="margin-bottom:14px">This makes a private link for your group. Send it to your friends and everyone adds their dates there. No accounts needed.</p><button class="btn" id="startBtn">Create group link</button><p class="mute" id="ngErr" style="margin-top:10px"></p></div></main>
 <main class="wrap" id="pAdd">
 <div class="name"><label for="nm">Your name</label><input id="nm" placeholder="e.g. Mit" maxlength="24" autocomplete="given-name"><p class="mute" id="nmHint">Already saved before? Type the same name to load your dates.</p></div>
 <div class="pick" role="group" aria-label="How to pick"><button id="pkTap" aria-pressed="true">Tap days</button><button id="pkRange" aria-pressed="false">Select a range</button></div>
@@ -218,8 +217,7 @@ paintCal();renderTop();
 // shared storage: Firebase Firestore (cash-track project) over REST, no login. Group id lives in the link (?g=...)
 const KEY="AIzaSyClUx8H2gTfeQFvGtWHyYtaLHciXqT1xuU";
 const BASE="https://firestore.googleapis.com/v1/projects/cash-track-8c710/databases/(default)/documents/tripGroups/";
-let GID=new URLSearchParams(location.search).get("g");
-if(GID&&!/^[A-Za-z0-9_-]{4,40}$/.test(GID))GID=null;
+const GID="friends";
 async function fetchAll(){
   const out={};let tok="";
   do{
@@ -246,23 +244,11 @@ db={doc:p=>({set:async v=>{
   if(!r.ok)throw new Error("save "+r.status);
 }})};
 
-if(GID){
-  $("shareRow").style.display="flex";
-  refresh();setInterval(()=>{if(!document.hidden)refresh()},15000);
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
-  try{localStorage.setItem("tripGroup",GID)}catch(e){}
-}else{
-  let last=null;try{last=localStorage.getItem("tripGroup")}catch(e){}
-  if(last&&/^[A-Za-z0-9_-]{4,40}$/.test(last)){location.replace("?g="+encodeURIComponent(last))}
-  else{$("newGroup").style.display="block";$("pAdd").style.display="none";$("saveBar").style.display="none";document.querySelector(".tabs").style.display="none"}
-}
-$("startBtn").onclick=()=>{
-  const a=new Uint8Array(9);crypto.getRandomValues(a);
-  const id=Array.from(a,x=>"abcdefghijkmnpqrstuvwxyz23456789"[x%32]).join("");
-  location.href="?g="+id;
-};
+$("shareRow").style.display="flex";
+refresh();setInterval(()=>{if(!document.hidden)refresh()},15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
 $("shareBtn").onclick=async()=>{
-  const url=location.href.split("#")[0];
+  const url="https://mitrpatel.github.io/";
   try{if(navigator.share){await navigator.share({title:"When are we free?",text:"Add the days you're free for our trip",url});return}}catch(e){return}
   try{await navigator.clipboard.writeText(url);$("shareBtn").textContent="Link copied!"}catch(e){prompt("Copy this link",url)}
 };
