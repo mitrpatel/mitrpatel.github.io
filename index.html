@@ -183,7 +183,7 @@ $("saveBtn").onclick=async()=>{
     people[id]={name,dates:new Set(picked)};loadedFor=id;dirty=false;
     try{localStorage.setItem("tripName",name)}catch(e){}
     setStatus(`Saved! Thanks ${name}`);renderTop();paintCal();
-  }catch(e){setStatus("Couldn't save. Check your connection and try again.")}
+  }catch(e){setStatus("Couldn't save ("+e.message+"). Try again.")}
   saving=false;$("saveBtn").disabled=false;
 };
 
@@ -215,42 +215,51 @@ $("tAdd").onclick=()=>tab("add");$("tTop").onclick=()=>tab("top");
 try{const n=localStorage.getItem("tripName");if(n)$("nm").value=n}catch(e){}
 paintCal();renderTop();
 
-// shared storage: a free JSON store, no login. Each group = one blob, id in the link (?g=...)
-const API="https://jsonblob.com/api/jsonBlob/";
-const GID=new URLSearchParams(location.search).get("g");
-const parse=o=>{const next={};const p=(o&&o.people)||{};for(const id in p){const v=p[id]||{};next[id]={name:String(v.name||id),dates:new Set(Array.isArray(v.dates)?v.dates.map(String):[])}}return next};
-const fetchAll=async()=>{const r=await fetch(API+GID,{headers:{Accept:"application/json"},cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json()};
+// shared storage: Firebase Firestore (cash-track project) over REST, no login. Group id lives in the link (?g=...)
+const KEY="AIzaSyClUx8H2gTfeQFvGtWHyYtaLHciXqT1xuU";
+const BASE="https://firestore.googleapis.com/v1/projects/cash-track-8c710/databases/(default)/documents/tripGroups/";
+let GID=new URLSearchParams(location.search).get("g");
+if(GID&&!/^[A-Za-z0-9_-]{4,40}$/.test(GID))GID=null;
+async function fetchAll(){
+  const out={};let tok="";
+  do{
+    const r=await fetch(`${BASE}${GID}/people?pageSize=300&key=${KEY}${tok?"&pageToken="+encodeURIComponent(tok):""}`,{cache:"no-store"});
+    if(!r.ok)throw new Error("load "+r.status);
+    const j=await r.json();
+    for(const d of j.documents||[]){
+      const id=d.name.split("/").pop(),f=d.fields||{};
+      const vals=(f.dates&&f.dates.arrayValue&&f.dates.arrayValue.values)||[];
+      out[id]={name:String((f.name&&f.name.stringValue)||id),dates:new Set(vals.map(v=>String(v.stringValue)))};
+    }
+    tok=j.nextPageToken||"";
+  }while(tok);
+  return out;
+}
 async function refresh(){
-  try{const o=await fetchAll();people=parse(o);if(!ready){ready=true;setStatus("Pick your days, then save");loadedFor=null;loadMine()}paintCal();renderTop()}
-  catch(e){if(!ready)setStatus("Couldn't load. Check your connection.")}
+  try{const p=await fetchAll();if(!saving)people=p;if(!ready){ready=true;setStatus("Pick your days, then save");loadedFor=null;loadMine()}paintCal();renderTop()}
+  catch(e){if(!ready)setStatus("Couldn't load ("+e.message+"). Check your connection.")}
 }
 db={doc:p=>({set:async v=>{
   const id=p.split("/")[1];
-  const o=await fetchAll();o.people=o.people||{};o.people[id]=v;
-  const r=await fetch(API+GID,{method:"PUT",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(o)});
-  if(!r.ok)throw new Error(r.status);
-  people=parse(o);
+  const body={fields:{name:{stringValue:v.name},updated:{integerValue:String(v.updated)},dates:{arrayValue:{values:v.dates.map(x=>({stringValue:x}))}}}};
+  const r=await fetch(`${BASE}${GID}/people/${encodeURIComponent(id)}?key=${KEY}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error("save "+r.status);
 }})};
 
 if(GID){
   $("shareRow").style.display="flex";
-  refresh();setInterval(()=>{if(!document.hidden)refresh()},20000);
+  refresh();setInterval(()=>{if(!document.hidden)refresh()},15000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
   try{localStorage.setItem("tripGroup",GID)}catch(e){}
 }else{
   let last=null;try{last=localStorage.getItem("tripGroup")}catch(e){}
-  if(last){location.replace("?g="+encodeURIComponent(last))}
+  if(last&&/^[A-Za-z0-9_-]{4,40}$/.test(last)){location.replace("?g="+encodeURIComponent(last))}
   else{$("newGroup").style.display="block";$("pAdd").style.display="none";$("saveBar").style.display="none";document.querySelector(".tabs").style.display="none"}
 }
-$("startBtn").onclick=async()=>{
-  $("startBtn").disabled=true;$("startBtn").textContent="Creating…";
-  try{
-    const r=await fetch(API.slice(0,-1),{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({people:{}})});
-    const loc=r.headers.get("Location")||r.headers.get("X-jsonblob")||"";
-    const id=loc.split("/").pop();
-    if(!r.ok||!id)throw new Error("no id");
-    location.href="?g="+encodeURIComponent(id);
-  }catch(e){$("startBtn").disabled=false;$("startBtn").textContent="Try again";$("ngErr").textContent="Couldn't create the group. Try again in a minute."}
+$("startBtn").onclick=()=>{
+  const a=new Uint8Array(9);crypto.getRandomValues(a);
+  const id=Array.from(a,x=>"abcdefghijkmnpqrstuvwxyz23456789"[x%32]).join("");
+  location.href="?g="+id;
 };
 $("shareBtn").onclick=async()=>{
   const url=location.href.split("#")[0];
